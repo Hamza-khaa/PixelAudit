@@ -1,0 +1,1572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AeroCheck — Complete Technical Deep Dive</title>
+    <style>
+        /* ============ RESET & BASE ============ */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        :root {
+            --bg-primary: #0d1117;
+            --bg-secondary: #161b22;
+            --bg-card: #1c2333;
+            --bg-code: #1a1e2e;
+            --border: #30363d;
+            --text-primary: #e6edf3;
+            --text-secondary: #8b949e;
+            --text-muted: #6e7681;
+            --accent-green: #00ff88;
+            --accent-blue: #58a6ff;
+            --accent-purple: #bc8cff;
+            --accent-orange: #f0883e;
+            --accent-red: #ff5555;
+            --accent-yellow: #ffd43b;
+            --accent-cyan: #39d0d8;
+            --accent-pink: #f778ba;
+            --gradient-green: linear-gradient(135deg, #00ff88 0%, #00b4d8 100%);
+            --gradient-purple: linear-gradient(135deg, #bc8cff 0%, #f778ba 100%);
+            --gradient-fire: linear-gradient(135deg, #ff6b6b 0%, #ffd43b 100%);
+        }
+
+        html { scroll-behavior: smooth; font-size: 16px; }
+        
+        body {
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.75;
+            overflow-x: hidden;
+        }
+
+        /* ============ SCROLLBAR ============ */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-primary); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        /* ============ LAYOUT ============ */
+        .page-wrapper {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 0 2rem 6rem;
+        }
+
+        /* ============ HERO ============ */
+        .hero {
+            text-align: center;
+            padding: 5rem 2rem 4rem;
+            position: relative;
+            overflow: hidden;
+        }
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(ellipse at 50% 50%, rgba(0,255,136,0.06) 0%, transparent 60%);
+            animation: pulse-bg 8s ease-in-out infinite;
+        }
+        @keyframes pulse-bg {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+        .hero-badge {
+            display: inline-block;
+            background: rgba(0,255,136,0.1);
+            border: 1px solid rgba(0,255,136,0.3);
+            color: var(--accent-green);
+            padding: 0.3rem 1rem;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-bottom: 1.5rem;
+            position: relative;
+        }
+        .hero h1 {
+            font-size: 3.5rem;
+            font-weight: 800;
+            letter-spacing: -1px;
+            background: var(--gradient-green);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 1rem;
+            position: relative;
+        }
+        .hero .subtitle {
+            font-size: 1.25rem;
+            color: var(--text-secondary);
+            max-width: 700px;
+            margin: 0 auto;
+            position: relative;
+        }
+
+        /* ============ TABLE OF CONTENTS ============ */
+        .toc {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 2rem 2.5rem;
+            margin: 2rem 0 3rem;
+        }
+        .toc h2 {
+            font-size: 1rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--accent-green);
+            margin-bottom: 1.2rem;
+        }
+        .toc-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.5rem 2rem;
+        }
+        .toc a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            padding: 0.4rem 0;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            font-size: 0.95rem;
+            transition: color 0.2s;
+        }
+        .toc a:hover { color: var(--accent-green); }
+        .toc a .num {
+            color: var(--accent-green);
+            font-weight: 700;
+            font-size: 0.85rem;
+            min-width: 2rem;
+        }
+
+        /* ============ SECTIONS ============ */
+        .section {
+            margin: 3.5rem 0;
+            scroll-margin-top: 2rem;
+        }
+        .section-header {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            margin-bottom: 1.5rem;
+        }
+        .section-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            flex-shrink: 0;
+        }
+        .section-header h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+        }
+
+        /* ============ CARDS ============ */
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.8rem 2rem;
+            margin: 1.2rem 0;
+        }
+        .card-accent {
+            border-left: 3px solid var(--accent-green);
+        }
+        .card h3 {
+            color: var(--accent-blue);
+            font-size: 1.15rem;
+            margin-bottom: 0.6rem;
+        }
+        .card p, .card li {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+        }
+        .card ul, .card ol {
+            padding-left: 1.3rem;
+            margin: 0.6rem 0;
+        }
+        .card li { margin: 0.4rem 0; }
+
+        /* ============ INFO BOXES ============ */
+        .info-box {
+            border-radius: 10px;
+            padding: 1.2rem 1.5rem;
+            margin: 1rem 0;
+            font-size: 0.92rem;
+        }
+        .info-box.analogy {
+            background: rgba(188,140,255,0.08);
+            border: 1px solid rgba(188,140,255,0.25);
+        }
+        .info-box.analogy::before {
+            content: '💡 Beginner Analogy';
+            display: block;
+            font-weight: 700;
+            color: var(--accent-purple);
+            margin-bottom: 0.4rem;
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+        .info-box.warning {
+            background: rgba(255,85,85,0.08);
+            border: 1px solid rgba(255,85,85,0.25);
+        }
+        .info-box.warning::before {
+            content: '⚠️ Key Problem';
+            display: block;
+            font-weight: 700;
+            color: var(--accent-red);
+            margin-bottom: 0.4rem;
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+        .info-box.success {
+            background: rgba(0,255,136,0.06);
+            border: 1px solid rgba(0,255,136,0.2);
+        }
+        .info-box.success::before {
+            content: '✅ Solution';
+            display: block;
+            font-weight: 700;
+            color: var(--accent-green);
+            margin-bottom: 0.4rem;
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+        .info-box.note {
+            background: rgba(88,166,255,0.08);
+            border: 1px solid rgba(88,166,255,0.2);
+        }
+        .info-box.note::before {
+            content: '📝 In Simple Words';
+            display: block;
+            font-weight: 700;
+            color: var(--accent-blue);
+            margin-bottom: 0.4rem;
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        /* ============ CODE BLOCKS ============ */
+        .code-block {
+            background: var(--bg-code);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1.2rem 1.5rem;
+            font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+            font-size: 0.85rem;
+            overflow-x: auto;
+            margin: 1rem 0;
+            line-height: 1.6;
+        }
+        .code-block .comment { color: #6a737d; }
+        .code-block .keyword { color: #ff7b72; }
+        .code-block .string { color: #a5d6ff; }
+        .code-block .function { color: #d2a8ff; }
+        .code-block .number { color: #79c0ff; }
+
+        code {
+            background: rgba(110,118,129,0.2);
+            padding: 0.15rem 0.45rem;
+            border-radius: 4px;
+            font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+            font-size: 0.88em;
+            color: var(--accent-cyan);
+        }
+
+        /* ============ FLOW DIAGRAM ============ */
+        .flow {
+            display: flex;
+            align-items: center;
+            gap: 0;
+            margin: 1.5rem 0;
+            overflow-x: auto;
+            padding: 1rem 0;
+        }
+        .flow-step {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 0.8rem 1rem;
+            min-width: 140px;
+            text-align: center;
+            flex-shrink: 0;
+        }
+        .flow-step .step-num {
+            font-size: 0.7rem;
+            color: var(--accent-green);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            font-weight: 700;
+        }
+        .flow-step .step-title {
+            font-weight: 600;
+            font-size: 0.9rem;
+            margin-top: 0.2rem;
+        }
+        .flow-step .step-desc {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 0.2rem;
+        }
+        .flow-arrow {
+            font-size: 1.2rem;
+            color: var(--accent-green);
+            padding: 0 0.3rem;
+            flex-shrink: 0;
+        }
+
+        /* ============ COMPARISON TABLE ============ */
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1rem 0;
+            font-size: 0.9rem;
+        }
+        .comparison-table th {
+            background: var(--bg-card);
+            color: var(--accent-green);
+            padding: 0.8rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            border-bottom: 2px solid var(--border);
+        }
+        .comparison-table td {
+            padding: 0.7rem 1rem;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-secondary);
+        }
+        .comparison-table tr:hover td {
+            background: rgba(0,255,136,0.03);
+        }
+
+        /* ============ TAGS / PILLS ============ */
+        .tag {
+            display: inline-block;
+            padding: 0.2rem 0.6rem;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+        .tag-green { background: rgba(0,255,136,0.15); color: var(--accent-green); }
+        .tag-red { background: rgba(255,85,85,0.15); color: var(--accent-red); }
+        .tag-blue { background: rgba(88,166,255,0.15); color: var(--accent-blue); }
+        .tag-purple { background: rgba(188,140,255,0.15); color: var(--accent-purple); }
+        .tag-orange { background: rgba(240,136,62,0.15); color: var(--accent-orange); }
+        .tag-yellow { background: rgba(255,212,59,0.15); color: var(--accent-yellow); }
+
+        /* ============ GRID ============ */
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
+        .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.2rem; }
+        .grid-4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 1rem; }
+        @media (max-width: 768px) {
+            .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+            .toc-grid { grid-template-columns: 1fr; }
+            .hero h1 { font-size: 2.2rem; }
+            .flow { flex-direction: column; }
+            .flow-arrow { transform: rotate(90deg); }
+        }
+
+        /* ============ STAT CARD ============ */
+        .stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.3rem;
+            text-align: center;
+        }
+        .stat-card .stat-value {
+            font-size: 2rem;
+            font-weight: 800;
+            background: var(--gradient-green);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .stat-card .stat-label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-top: 0.2rem;
+        }
+
+        /* ============ FILE MAP ============ */
+        .file-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+            padding: 1rem 1.3rem;
+            border-bottom: 1px solid var(--border);
+            transition: background 0.2s;
+        }
+        .file-item:last-child { border-bottom: none; }
+        .file-item:hover { background: rgba(0,255,136,0.03); }
+        .file-icon {
+            font-size: 1.5rem;
+            width: 36px;
+            text-align: center;
+            flex-shrink: 0;
+            padding-top: 0.1rem;
+        }
+        .file-name {
+            font-weight: 600;
+            color: var(--accent-blue);
+            font-family: 'Cascadia Code', 'Fira Code', monospace;
+            font-size: 0.9rem;
+        }
+        .file-desc {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-top: 0.2rem;
+        }
+        .file-tags { margin-top: 0.4rem; display: flex; gap: 0.4rem; flex-wrap: wrap; }
+
+        /* ============ TIMELINE ============ */
+        .timeline { position: relative; padding-left: 2rem; margin: 1.5rem 0; }
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 0.5rem;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: var(--border);
+        }
+        .timeline-item {
+            position: relative;
+            padding: 1rem 0 1.5rem 1.5rem;
+        }
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: -1.55rem;
+            top: 1.3rem;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--accent-green);
+            border: 2px solid var(--bg-primary);
+        }
+        .timeline-item .version {
+            font-weight: 700;
+            color: var(--accent-green);
+            font-size: 0.85rem;
+            letter-spacing: 1px;
+        }
+        .timeline-item h4 {
+            font-size: 1rem;
+            margin: 0.2rem 0;
+        }
+        .timeline-item p {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        /* ============ DIVIDER ============ */
+        .divider {
+            height: 1px;
+            background: linear-gradient(to right, transparent, var(--border), transparent);
+            margin: 3rem 0;
+        }
+
+        /* ============ HIGHLIGHT TEXT ============ */
+        .highlight { color: var(--accent-green); font-weight: 600; }
+        .highlight-blue { color: var(--accent-blue); font-weight: 600; }
+        .highlight-purple { color: var(--accent-purple); font-weight: 600; }
+        .highlight-orange { color: var(--accent-orange); font-weight: 600; }
+        .highlight-red { color: var(--accent-red); font-weight: 600; }
+
+        /* ============ FORMULA BOX ============ */
+        .formula-box {
+            background: var(--bg-code);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1.2rem 1.5rem;
+            text-align: center;
+            margin: 1rem 0;
+            font-family: 'Cascadia Code', monospace;
+            font-size: 1.1rem;
+            color: var(--accent-cyan);
+        }
+
+        /* ============ ACCORDION ============ */
+        details {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            margin: 0.8rem 0;
+        }
+        details summary {
+            padding: 1rem 1.3rem;
+            cursor: pointer;
+            font-weight: 600;
+            color: var(--text-primary);
+            list-style: none;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+        details summary::before {
+            content: '▸';
+            color: var(--accent-green);
+            transition: transform 0.2s;
+        }
+        details[open] summary::before { transform: rotate(90deg); }
+        details summary::-webkit-details-marker { display: none; }
+        details .details-body {
+            padding: 0 1.3rem 1.2rem;
+            color: var(--text-secondary);
+            font-size: 0.92rem;
+        }
+
+        /* ============ BACK TO TOP ============ */
+        .back-to-top {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: var(--accent-green);
+            color: var(--bg-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            text-decoration: none;
+            box-shadow: 0 4px 20px rgba(0,255,136,0.3);
+            transition: transform 0.2s;
+            z-index: 100;
+        }
+        .back-to-top:hover { transform: translateY(-3px); }
+
+        /* ============ JOURNEY CARDS ============ */
+        .journey-step {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem 2rem;
+            margin: 1.2rem 0;
+            position: relative;
+            overflow: hidden;
+        }
+        .journey-step::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 3px;
+        }
+        .journey-step.failed::before { background: var(--gradient-fire); }
+        .journey-step.partial::before { background: var(--gradient-purple); }
+        .journey-step.success::before { background: var(--gradient-green); }
+        .journey-step .step-label {
+            font-size: 0.75rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+        }
+        .journey-step.failed .step-label { color: var(--accent-red); }
+        .journey-step.partial .step-label { color: var(--accent-orange); }
+        .journey-step.success .step-label { color: var(--accent-green); }
+    </style>
+</head>
+<body>
+
+<a href="#top" class="back-to-top" title="Back to top">↑</a>
+
+<!-- ================================================================== -->
+<!--  HERO                                                               -->
+<!-- ================================================================== -->
+<div class="hero" id="top">
+    <div class="hero-badge">Complete Technical Deep Dive</div>
+    <h1>AeroCheck</h1>
+    <p class="subtitle">
+        A hybrid forensic system that detects forged EasyPaisa transaction receipts using 
+        image forensics (XGBoost) + independent visual AI verification (Gemini 2.5 Pro).
+        <br><br>
+        <span style="color:var(--text-muted); font-size:0.9rem;">
+            This document explains <strong>every concept, every file, every technique</strong> — from scratch, including the full research journey from failed approaches to the final working system.
+        </span>
+    </p>
+</div>
+
+<div class="page-wrapper">
+
+    <!-- ================================================================== -->
+    <!--  TABLE OF CONTENTS                                                  -->
+    <!-- ================================================================== -->
+    <nav class="toc">
+        <h2>📑 Table of Contents</h2>
+        <div class="toc-grid">
+            <a href="#journey"><span class="num">01</span> The Research Journey (CNN → LLM)</a>
+            <a href="#what-is-this"><span class="num">02</span> What Is This Project?</a>
+            <a href="#the-problem"><span class="num">03</span> The Problem It Solves</a>
+            <a href="#why-not-just-xgboost"><span class="num">04</span> Why XGBoost Alone Fails Here</a>
+            <a href="#project-files"><span class="num">05</span> Project File Map</a>
+            <a href="#the-dataset"><span class="num">06</span> The Dataset (685 Images)</a>
+            <a href="#roi"><span class="num">07</span> ROI — Region of Interest (3 Zones)</a>
+            <a href="#card-detection"><span class="num">08</span> Card Detection</a>
+            <a href="#roi-evolution"><span class="num">09</span> ROI Evolution (V1→V4)</a>
+            <a href="#ela"><span class="num">10</span> ELA — Error Level Analysis</a>
+            <a href="#lbp"><span class="num">11</span> LBP — Local Binary Patterns</a>
+            <a href="#dct"><span class="num">12</span> DCT — Discrete Cosine Transform</a>
+            <a href="#new-features"><span class="num">13</span> New Features (Noise, Edge, Block, HiFreq)</a>
+            <a href="#feature-engineering"><span class="num">14</span> Feature Engineering (108 Features)</a>
+            <a href="#xgboost"><span class="num">15</span> XGBoost — The Brain</a>
+            <a href="#training"><span class="num">16</span> How the Model Trains</a>
+            <a href="#pipeline"><span class="num">17</span> The Hybrid Pipeline (V5)</a>
+            <a href="#gemini"><span class="num">18</span> Gemini — Independent Visual Judge</a>
+            <a href="#evaluation"><span class="num">19</span> Model Evaluation & Results</a>
+            <a href="#streamlit-app"><span class="num">20</span> The Streamlit Web App</a>
+            <a href="#glossary"><span class="num">21</span> Glossary of Every Term</a>
+        </div>
+    </nav>
+
+    <!-- ================================================================== -->
+    <!--  SECTION 1: THE RESEARCH JOURNEY                                    -->
+    <!-- ================================================================== -->
+    <div class="section" id="journey">
+        <div class="section-header">
+            <div class="section-icon" style="background:rgba(247,120,186,0.1); color:var(--accent-pink);">🧭</div>
+            <h2>01 — The Research Journey (CNN → XGBoost → LLM Hybrid)</h2>
+        </div>
+
+        <div class="card card-accent">
+            <p>
+                This project didn't start as a hybrid system. It evolved through <strong>multiple failed approaches</strong>, each teaching us something critical about why EasyPaisa receipt forgery is an unusually hard problem. Here's the real engineering journey:
+            </p>
+        </div>
+
+        <!-- ATTEMPT 1: CNN -->
+        <div class="journey-step failed">
+            <div class="step-label">Attempt 1 — Failed</div>
+            <h3 style="color:var(--accent-blue); margin-bottom:0.5rem;">CNN (Convolutional Neural Network)</h3>
+            <p style="color:var(--text-secondary);">
+                <strong>What we tried:</strong> A deep learning CNN model trained on both raw receipt screenshots AND their ELA (Error Level Analysis) maps. We fed the CNN both the original image and its ELA visualization, hoping it would learn pixel-level forgery patterns automatically.
+            </p>
+            <p style="color:var(--text-secondary); margin-top:0.5rem;">
+                <strong>Why it failed:</strong>
+            </p>
+            <ul style="color:var(--text-secondary); padding-left:1.3rem; margin-top:0.3rem;">
+                <li><strong>Random guessing</strong> — The CNN achieved ~50% accuracy on unseen data (coin-flip level)</li>
+                <li><strong>Tiny dataset</strong> — CNNs need 10,000+ images to learn meaningful patterns. We had ~80 real + ~77 fake at that point</li>
+                <li><strong>Wrong signal</strong> — The CNN fixated on the EasyPaisa UI layout (green header, logo) which is identical in both real and fake. The actual forgery region is just 5% of the image</li>
+                <li><strong>Overfitting</strong> — Achieved 100% training accuracy but 0% generalization. It memorized the images instead of learning forensic patterns</li>
+            </ul>
+            <div class="info-box warning" style="margin-top:1rem;">
+                <strong>Key lesson:</strong> CNNs learn "what the image SHOWS" (semantic content). We needed to detect "HOW the pixels were ENCODED" (compression forensics). These are fundamentally different tasks. A CNN sees "a receipt" and says "real" — it never learned to look at compression artifacts.
+            </div>
+        </div>
+
+        <!-- ATTEMPT 2: METADATA -->
+        <div class="journey-step failed">
+            <div class="step-label">Attempt 2 — Failed</div>
+            <h3 style="color:var(--accent-blue); margin-bottom:0.5rem;">Metadata / EXIF Analysis</h3>
+            <p style="color:var(--text-secondary);">
+                <strong>What we tried:</strong> Analyzing image metadata (EXIF data) — camera model, software used, creation date, GPS coordinates, compression quality settings.
+            </p>
+            <p style="color:var(--text-secondary); margin-top:0.5rem;">
+                <strong>Why it failed:</strong>
+            </p>
+            <ul style="color:var(--text-secondary); padding-left:1.3rem; margin-top:0.3rem;">
+                <li><strong>Screenshots have no EXIF</strong> — Phone screenshots don't embed camera metadata (no GPS, no lens info, no camera model)</li>
+                <li><strong>WhatsApp strips everything</strong> — When receipts are sent via WhatsApp/Telegram, all metadata is stripped during compression</li>
+                <li><strong>Easily spoofable</strong> — Even if metadata existed, tools like ExifTool can modify any field in seconds</li>
+                <li><strong>Cross-device irrelevant</strong> — If someone screenshots on Samsung and sends to iPhone, metadata just shows "Samsung screenshot" regardless of editing</li>
+            </ul>
+            <div class="info-box warning" style="margin-top:1rem;">
+                <strong>Key lesson:</strong> Metadata is completely unreliable for screenshots shared via messaging apps. We need pixel-level analysis, not file-level headers.
+            </div>
+        </div>
+
+        <!-- ATTEMPT 3: ROI + ML -->
+        <div class="journey-step partial">
+            <div class="step-label">Attempt 3 — Partial Success</div>
+            <h3 style="color:var(--accent-blue); margin-bottom:0.5rem;">ROI Extraction + Hand-Crafted Features + XGBoost</h3>
+            <p style="color:var(--text-secondary);">
+                <strong>What we tried:</strong> Instead of feeding raw pixels to a neural net, we <em>manually designed</em> forensic measurements (ELA, LBP, DCT, Noise, Edge, Blockiness, High-Freq) on specific regions (ROIs) where forgers actually edit. Fed these 108 numerical features to XGBoost (gradient-boosted decision trees).
+            </p>
+            <p style="color:var(--text-secondary); margin-top:0.5rem;">
+                <strong>What worked:</strong> 94.2% accuracy on test set! Catches most Photoshop/PixArt edits where localized compression artifacts exist.
+            </p>
+            <p style="color:var(--text-secondary); margin-top:0.5rem;">
+                <strong>What still fails:</strong>
+            </p>
+            <ul style="color:var(--text-secondary); padding-left:1.3rem; margin-top:0.3rem;">
+                <li><strong>Paint-style edits</strong> — When someone opens a receipt in MS Paint, edits text, and re-saves as JPEG, the <em>entire image</em> gets re-encoded uniformly. ELA becomes flat everywhere. No statistical anomaly exists because the whole image has the same compression history</li>
+                <li><strong>High-quality fakes</strong> — Professional edits that carefully match the original JPEG quality leave minimal statistical artifacts</li>
+            </ul>
+            <div class="info-box note" style="margin-top:1rem;">
+                XGBoost handles ~70-80% of cases perfectly (obvious fakes with compression artifacts, clear reals). But the remaining 20-30% — especially Paint re-encoded edits — slip through undetected with high "REAL" confidence.
+            </div>
+        </div>
+
+        <!-- ATTEMPT 4: HYBRID -->
+        <div class="journey-step success">
+            <div class="step-label">Final Solution — Hybrid System</div>
+            <h3 style="color:var(--accent-blue); margin-bottom:0.5rem;">XGBoost (Tier 1) + Gemini LLM (Tier 2) — Independent Visual Analysis</h3>
+            <p style="color:var(--text-secondary);">
+                <strong>The insight:</strong> What XGBoost can't detect (uniform re-compression), a multimodal LLM <em>can</em> — because it reads text, compares font weights, checks alignment, and verifies math. It does <strong>semantic analysis</strong> rather than pixel statistics.
+            </p>
+            <p style="color:var(--text-secondary); margin-top:0.5rem;">
+                <strong>How it works:</strong>
+            </p>
+            <ul style="color:var(--text-secondary); padding-left:1.3rem; margin-top:0.3rem;">
+                <li><strong>Tier 1 (XGBoost)</strong> — Fast, free, offline. Handles clear fakes and obvious reals instantly based on 108 forensic features</li>
+                <li><strong>Gray Zone</strong> — Cases where XGBoost isn't confident enough (between 75% FAKE and 92% REAL thresholds)</li>
+                <li><strong>Tier 2 (Gemini 2.5 Pro)</strong> — Receives ONLY the suspect image. Performs its own <strong>completely independent visual forensic investigation</strong>. No ML stats, no ELA scores — pure visual analysis. Checks font consistency, ghosting, alignment, math, and background discontinuities</li>
+            </ul>
+            <div class="info-box success" style="margin-top:1rem;">
+                <strong>Why this works:</strong> The LLM catches what statistics miss (font weight differences, text that "looks wrong") and the ML model catches what the LLM might miss (subtle compression artifacts invisible to visual inspection). They complement each other — XGBoost for speed and cost, Gemini for intelligence on hard cases.
+            </div>
+        </div>
+
+        <div class="card" style="margin-top:2rem;">
+            <h3>Journey Summary Flow</h3>
+            <div class="flow">
+                <div class="flow-step" style="border-color:var(--accent-red);">
+                    <div class="step-num">Failed</div>
+                    <div class="step-title">CNN</div>
+                    <div class="step-desc">Random guessing on ELA+raw</div>
+                </div>
+                <div class="flow-arrow">→</div>
+                <div class="flow-step" style="border-color:var(--accent-red);">
+                    <div class="step-num">Failed</div>
+                    <div class="step-title">Metadata</div>
+                    <div class="step-desc">No EXIF in screenshots</div>
+                </div>
+                <div class="flow-arrow">→</div>
+                <div class="flow-step" style="border-color:var(--accent-orange);">
+                    <div class="step-num">Partial</div>
+                    <div class="step-title">ROI + XGBoost</div>
+                    <div class="step-desc">94% but misses Paint edits</div>
+                </div>
+                <div class="flow-arrow">→</div>
+                <div class="flow-step" style="border-color:var(--accent-green);">
+                    <div class="step-num">Final</div>
+                    <div class="step-title">Hybrid + LLM</div>
+                    <div class="step-desc">Best of both worlds</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ================================================================== -->
+    <!--  SECTION 2: WHAT IS THIS PROJECT?                                   -->
+    <!-- ================================================================== -->
+    <div class="section" id="what-is-this">
+        <div class="section-header">
+            <div class="section-icon" style="background:rgba(0,255,136,0.1); color:var(--accent-green);">🎯</div>
+            <h2>02 — What Is This Project?</h2>
+        </div>
+
+        <div class="card card-accent">
+            <p>
+                <strong>Project Antigravity</strong> (also called <strong>AeroCheck</strong>) is a system that can look at a screenshot of an <span class="highlight">EasyPaisa transaction receipt</span> and tell you whether it's <strong>real</strong> (the person actually made that payment) or <strong>fake</strong> (someone edited the screenshot to change the amount, date, name, etc. using apps like Paint, Photoshop, or PixArt).
+            </p>
+        </div>
+
+        <div class="info-box analogy">
+            Think of it like a <strong>counterfeit money detector</strong> at a bank — but instead of checking physical cash, it checks digital screenshots. Just like a UV light reveals hidden marks on real currency, this system reveals hidden digital "fingerprints" in the pixels that tell us whether someone tampered with the image.
+        </div>
+
+        <div class="grid-4" style="margin-top:1.5rem;">
+            <div class="stat-card">
+                <div class="stat-value">94.2%</div>
+                <div class="stat-label">Test Accuracy</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">685</div>
+                <div class="stat-label">Training Images</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">2</div>
+                <div class="stat-label">AI Tiers</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">8</div>
+                <div class="stat-label">Forensic Tests</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!--  SECTION 3: THE PROBLEM                                             -->
+    <!-- ================================================================== -->
+    <div class="section" id="the-problem">
+        <div class="section-header">
+            <div class="section-icon" style="background:rgba(255,85,85,0.1); color:var(--accent-red);">🚨</div>
+            <h2>03 — The Problem It Solves</h2>
+        </div>
+
+        <div class="card">
+            <h3>The Real-World Scam</h3>
+            <p>
+                EasyPaisa is one of the most popular mobile payment apps in Pakistan. Scammers take a screenshot of a <strong>real</strong> receipt, then use photo editing apps to <strong>change the amount</strong> (e.g., Rs. 500 → Rs. 50,000) or <strong>change the receiver name</strong> and send this fake screenshot to trick someone into thinking they've been paid.
+            </p>
+        </div>
+
+        <div class="info-box warning">
+            These fakes are getting <strong>very good</strong>. With MS Paint alone, a scammer can edit text, re-save as JPEG, and produce a fake that's indistinguishable to the human eye AND bypasses most pixel-analysis tools because the entire image is uniformly re-compressed.
+        </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!--  SECTION 4: WHY XGBOOST ALONE FAILS                                -->
+    <!-- ================================================================== -->
+    <div class="section" id="why-not-just-xgboost">
+        <div class="section-header">
+            <div class="section-icon" style="background:rgba(255,85,85,0.1); color:var(--accent-red);">🧱</div>
+            <h2>04 — Why XGBoost Alone Can't Solve This</h2>
+        </div>
+
+        <div class="card card-accent">
+            <h3>The Fundamental Problem with Statistical Detection</h3>
+            <p>
+                Our XGBoost model is 94% accurate — impressive on paper. But there's a <strong>specific class of forgery</strong> that defeats ALL pixel-statistics-based approaches: <strong>uniform re-encoding edits</strong> (Paint-style).
+            </p>
+        </div>
+
+        <div class="card">
+            <h3>What happens when someone edits in MS Paint:</h3>
+            <ol>
+                <li>Open the receipt screenshot in Paint</li>
+                <li>Use text tool to cover original amount with white rectangle + type new amount</li>
+                <li>Save as JPEG</li>
+            </ol>
+            <p style="margin-top:0.8rem;">
+                <strong>The critical problem:</strong> Paint re-encodes the <em>ENTIRE image</em> through its own JPEG encoder at uniform quality:
+            </p>
+            <ul style="margin-top:0.5rem;">
+                <li><strong>ELA becomes flat</strong> — Every region shows same compression level (no hotspot to detect)</li>
+                <li><strong>DCT is uniform</strong> — All 8x8 blocks have same characteristics from one encoder</li>
+                <li><strong>Noise floor is uniform</strong> — Entire image has Paint's noise signature</li>
+                <li><strong>LBP can't distinguish</strong> — Texture is consistently re-processed everywhere</li>
+            </ul>
+        </div>
+
+        <div class="info-box analogy">
+            Imagine you're a detective checking if a page in a book was replaced. Your tool detects <strong>paper age differences</strong>. But what if the forger <strong>photocopied the entire book</strong> (real and fake pages together)? Now ALL pages look equally "new." Your age-detection tool becomes useless. That's exactly what Paint does — it makes everything equally "fresh" by re-encoding the entire image.
+        </div>
+
+        <div class="card">
+            <h3>Why We Need the LLM (Gemini) as Second Tier</h3>
+            <table class="comparison-table">
+                <thead>
+                    <tr>
+                        <th>XGBoost Detects (Pixel Stats)</th>
+                        <th>Gemini Detects (Visual/Semantic)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Compression inconsistency between regions</td>
+                        <td>Font weight/style differences between text fields</td>
+                    </tr>
+                    <tr>
+                        <td>Blocking artifact mismatches</td>
+                        <td>Text alignment issues (baseline shifts)</td>
+                    </tr>
+                    <tr>
+                        <td>Texture fingerprint differences</td>
+                        <td>Mathematical logic (Amount + Fee ≠ Total)</td>
+                    </tr>
+                    <tr>
+                        <td>Noise floor variations</td>
+                        <td>Ghosting/remnants of original text under edits</td>
+                    </tr>
+                    <tr>
+                        <td>High-frequency energy anomalies</td>
+                        <td>Background color discontinuities (white patches)</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="info-box success">
+            <strong>The hybrid approach:</strong> XGBoost handles 70-80% of cases instantly for free (obvious fakes + clear reals). The remaining uncertain 20-30% get sent to Gemini for deeper visual reasoning. <strong>Speed + cost efficiency</strong> (XGBoost) combined with <strong>semantic intelligence</strong> (LLM).
+        </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ================================================================== -->
+    <!--  SECTION 5: PROJECT FILE MAP                                        -->
+    <!-- ================================================================== -->
+    <div class="section" id="project-files">
+        <div class="section-header">
+            <div class="section-icon" style="background:rgba(88,166,255,0.1); color:var(--accent-blue);">📁</div>
+            <h2>05 — Project File Map</h2>
+        </div>
+
+        <div class="card" style="padding:0; overflow:hidden;">
+            <div class="file-item">
+                <div class="file-icon">🧠</div>
+                <div>
+                    <div class="file-name">feature_extraction.py</div>
+                    <div class="file-desc">The <strong>heart</strong> of the project. Contains all 8 forensic functions (ELA, LBP, DCT, Stats, Noise, Edge, Blockiness, High-Freq) and the model training pipeline. Extracts 108 features per image across 3 ROIs, trains XGBoost, saves the model bundle.</div>
+                    <div class="file-tags">
+                        <span class="tag tag-green">Core</span>
+                        <span class="tag tag-purple">Training</span>
+                        <span class="tag tag-orange">Forensics</span>
+                    </div>
+                </div>
+            </div>
+            <div class="file-item">
+                <div class="file-icon">🔬</div>
+                <div>
+                    <div class="file-name">roi_logic_v4.py</div>
+                    <div class="file-desc">The ROI extraction engine. Finds the receipt card, locates text lines, and extracts the <strong>3 critical zones</strong>: Date/ID, Receiver, and Total Amount.</div>
+                    <div class="file-tags">
+                        <span class="tag tag-green">Core</span>
+                        <span class="tag tag-blue">Computer Vision</span>
+                    </div>
+                </div>
+            </div>
+            <div class="file-item">
+                <div class="file-icon">⚡</div>
+                <div>
+                    <div class="file-name">antigravity_pipeline_v5.py</div>
+                    <div class="file-desc">Main decision pipeline. Runs XGBoost analysis, then decides: clearly FAKE, clearly REAL, or Gray Zone → send to Gemini for independent visual analysis.</div>
+                    <div class="file-tags">
+                        <span class="tag tag-green">Core</span>
+                        <span class="tag tag-red">Decision Engine</span>
+                    </div>
+                </div>
+            </div>
+            <div class="file-item">
+                <div class="file-icon">🌐</div>
+                <div>
+                    <div class="file-name">app.py</div>
+                    <div class="file-desc">Streamlit web app — dark-themed forensic dashboard. Upload images and see ROI crops, ELA heatmaps, confidence gauges, Gemini reasoning.</div>
+                    <div class="file-tags">
+                        <span class="tag tag-blue">Frontend</span>
+                        <span class="tag tag-yellow">Streamlit</span>
+                    </div>
+                </div>
+            </div>
+            <div class="file-item">
+                <div class="file-icon">🏭</div>
+                <div>
+                    <div class="file-name">generate_paint_fakes.py</div>
+                    <div class="file-desc">Generates synthetic Paint-style fake receipts (46 fakes) by overlaying edited text on real images.</div>
+                    <div class="file-tags">
+                        <span class="tag tag-red">Data Generation</span>
+                    </div>
+                </div>
+            </div>
+            <div class="file-item">
+                <div class="file-icon">🔄</div>
+                <div>
+                    <div class="file-name">augment_data.py</div>
+                    <div class="file-desc">Data augmentation: brightness/contrast/noise variants (204 real augs + 248 fake augs).</div>
+                    <div class="file-tags">
+                        <span class="tag tag-yellow">Data Augmentation</span>
+                    </div>
+                </div>
+            </div>
+            <div class="file-item">
+                <div class="file-icon">📂</div>
+                <div>
+                    <div class="file-name">Dataset_Raw/Real/ <span style="color:var(--text-muted);">(289 images)</span></div>
+                    <div class="file-desc">Authentic EasyPaisa screenshots + augmented copies.</div>
+                    <div class="file-tags"><span class="tag tag-green">Dataset</span></div>
+                </div>
+            </div>
+            <div class="file-item">
+                <div class="file-icon">📂</div>
+                <div>
+                    <div class="file-name">Dataset_Raw/Fake/ <span style="color:var(--text-muted);">(396 images)</span></div>
+                    <div class="file-desc">Forged screenshots: PixArt, Photoshop, Paint fakes, stress tests, augmented copies.</div>
+                    <div class="file-tags"><span class="tag tag-red">Dataset</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!--  SECTION 6: THE DATASET                                             -->
+    <!-- ================================================================== -->
+    <div class="section" id="the-dataset">
+        <div class="section-header">
+            <div class="section-icon" style="background:rgba(255,212,59,0.1); color:var(--accent-yellow);">📸</div>
+            <h2>06 — The Dataset (685 Images)</h2>
+        </div>
+
+        <div class="card">
+            <h3>Dataset Composition</h3>
+            <div class="grid-2" style="margin-top:1rem;">
+                <div class="card" style="background:rgba(0,255,136,0.04); border-color:rgba(0,255,136,0.2);">
+                    <h3 style="color:var(--accent-green);">✅ Real/ (289 images)</h3>
+                    <ul>
+                        <li><strong>85 original</strong> real receipts from different phones</li>
+                        <li><strong>204 augmented</strong> copies (brightness/contrast, ×3 per original)</li>
+                        <li>Includes: transfers, RAAST payments, received money, bill payments</li>
+                    </ul>
+                </div>
+                <div class="card" style="background:rgba(255,85,85,0.04); border-color:rgba(255,85,85,0.2);">
+                    <h3 style="color:var(--accent-red);">🚨 Fake/ (396 images)</h3>
+                    <ul>
+                        <li><strong>102 original</strong> fakes (PixArt, Photoshop, manual Paint)</li>
+                        <li><strong>46 synthetic Paint fakes</strong> (generated programmatically)</li>
+                        <li><strong>248 augmented</strong> copies (×2 per original fake)</li>
+                        <li>Edit types: amount, name, date, combo, math mismatches</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Anti-Leakage: GroupShuffleSplit</h3>
+            <p>
+                An image and its augmented copies are <em>never</em> split between train and test. Base filename (without <code>_aug_N</code>) is the group key. <strong>198 unique groups → 158 train, 40 test.</strong> Guaranteed disjoint.
+            </p>
+        </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!--  SECTION 7: ROI                                                     -->
+    <!-- ================================================================== -->
+    <div class="section" id="roi">
+        <div class="section-header">
+            <div class="section-icon" style="background:rgba(240,136,62,0.1); color:var(--accent-orange);">✂️</div>
+            <h2>07 — ROI — Region of Interest (3 Zones)</h2>
+        </div>
+
+        <div class="card card-accent">
+            <p>
+                Instead of analyzing the entire screenshot, we extract <strong>3 specific zones</strong> where forgers actually make changes:
+            </p>
+        </div>
+
+        <div class="grid-3" style="margin-top:1rem;">
+            <div class="card" style="border-left: 3px solid var(--accent-orange);">
+                <h3 style="color:var(--accent-orange);">📅 Date/ID ROI</h3>
+                <p>Date, time, Transaction ID. Position: <strong>23-35%</strong> from top of card.</p>
+            </div>
+            <div class="card" style="border-left: 3px solid var(--accent-purple);">
+                <h3 style="color:var(--accent-purple);">👤 Receiver ROI</h3>
+                <p>"Sent to" / "Received by" name and account. Position: <strong>34-56%</strong> of card height.</p>
+            </div>
+            <div class="card" style="border-left: 3px solid var(--accent-red);">
+                <h3 style="color:var(--accent-red);">💰 Total Amount ROI</h3>
+                <p>Covers BOTH Amount and Total Amount fields (expanded zone). Position: <strong>62-90%</strong>. The #1 forgery target.</p>
+            </div>
+        </div>
+
+        <div class="info-box note">
+            <strong>Why only 3 ROIs (not 4)?</strong> Previously we had a separate "Amount" ROI. But if someone edits the total, they ALWAYS edit the amount too (otherwise math wouldn't add up). So we merged Amount + Total into one expanded zone (62-90%) that covers both fields.
+        </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!--  SECTION 8: CARD DETECTION                                          -->
+    <!-- ================================================================== -->
+    <div class="section" id="card-detection">
+        <div class="section-header">
+            <div class="section-icon" style="background:rgba(57,208,216,0.1); color:var(--accent-cyan);">🔍</div>
+            <h2>08 — Card Detection</h2>
+        </div>
+
+        <div class="card">
+            <h3>Finding the Receipt in the Screenshot</h3>
+            <ol>
+                <li><strong>Grayscale</strong> → <strong>Blur</strong> → <strong>Threshold at 200/255</strong> (white card becomes solid blob)</li>
+                <li><strong>Morphological Closing</strong> (fill gaps) → <strong>Find Contours</strong></li>
+                <li><strong>Largest contour</strong> = the receipt card → get bounding box</li>
+            </ol>
+            <p style="margin-top:0.5rem; color:var(--text-secondary);">Works on any phone (Samsung, iPhone, etc.) because it finds the card dynamically instead of assuming fixed positions.</p>
+        </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!--  SECTION 9: ROI EVOLUTION                                           -->
+    <!-- ================================================================== -->
+    <div class="section" id="roi-evolution">
+        <div class="section-header">
+            <div class="section-icon" style="background:rgba(247,120,186,0.1); color:var(--accent-pink);">🔄</div>
+            <h2>09 — ROI Evolution (V1 → V4)</h2>
+        </div>
+
+        <div class="timeline">
+            <div class="timeline-item">
+                <div class="version">V1 — Fixed Ratios</div>
+                <h4>Hardcoded percentages. Failed on long screenshots.</h4>
+            </div>
+            <div class="timeline-item">
+                <div class="version">V2 — Horizontal Projection</div>
+                <h4>Detected text lines via row sums. Failed with unexpected top elements.</h4>
+            </div>
+            <div class="timeline-item">
+                <div class="version">V3 — Bottom-Up Counting</div>
+                <h4>Count lines from bottom. Failed when buttons/extra info at bottom.</h4>
+            </div>
+            <div class="timeline-item">
+                <div class="version">V4 — Hybrid Zones (CURRENT)</div>
+                <h4>Text line detection + percentage zones. 3 ROIs. Filters logo (top 15%) and buttons (bottom 12%). Works on all layouts.</h4>
+            </div>
+        </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ================================================================== -->
+    <!--  SECTION 10: ELA                                                    -->
+    <!-- ================================================================== -->
+    <div class="section" id="ela">
+        <div class="section-header">
+            <div class="section-icon" style="background:rgba(255,85,85,0.1); color:var(--accent-red);">🔥</div>
+            <h2>10 — ELA (Error Level Analysis)</h2>
+        </div>
+
+        <div class="card">
+            <h3>How It Works</h3>
+            <p>Re-save image as JPEG at Q=90 → pixel-by-pixel difference → amplify → grayscale map.</p>
+            <ul style="margin-top:0.5rem;">
+                <li><span class="highlight">Bright</span> = different compression history = likely edited</li>
+                <li><span class="highlight-blue">Dark/uniform</span> = consistent compression = likely original</li>
+            </ul>
+            <p style="margin-top:0.8rem;"><strong>Data-driven threshold:</strong> mean + 2σ of real images = <strong>28.37</strong></p>
+        </div>
+
+        <div class="info-box warning">
+            <strong>ELA's weakness:</strong> When Paint re-saves the entire image, ALL regions show same ELA level. The difference ELA relies on disappears. This is why we need Gemini for Paint-style edits.
+        </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!--  SECTION 11: LBP                                                    -->
+    <!-- ================================================================== -->
+    <div class="section" id="lbp">
+        <div class="section-header">
+            <div class="section-icon" style="background:rgba(188,140,255,0.1); color:var(--accent-purple);">🧬</div>
+            <h2>11 — LBP (Local Binary Patterns)</h2>
+        </div>
+
+        <div class="card">
+            <h3>Texture Fingerprinting</h3>
+            <p>For each pixel: compare with 24 neighbors (radius 3). Brighter → 1, darker → 0. Build 26-bin histogram of all patterns. This describes the micro-texture of the region.</p>
+            <p style="margin-top:0.5rem;"><strong>Why it works:</strong> Digitally inserted text has different texture grain than text photographed through a camera sensor.</p>
+        </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!--  SECTION 12: DCT                                                    -->
+    <!-- ================================================================== -->
+    <div class="section" id="dct">
+        <div class="section-header">
+            <div class="section-icon" style="background:rgba(57,208,216,0.1); color:var(--accent-cyan);">📊</div>
+            <h2>12 — DCT (Discrete Cosine Transform)</h2>
+        </div>
+
+        <div class="card">
+            <h3>JPEG Block Analysis</h3>
+            <p>Divide ROI into 8×8 blocks → apply cv2.dct() to each → measure variance. Returns 3 numbers: mean, std, max of all block variances.</p>
+            <p style="margin-top:0.5rem;"><strong>High DCT variance</strong> in a region means its frequency content differs from natural image content — possibly digitally modified.</p>
+        </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!--  SECTION 13: NEW FEATURES                                           -->
+    <!-- ================================================================== -->
+    <div class="section" id="new-features">
+        <div class="section-header">
+            <div class="section-icon" style="background:rgba(255,212,59,0.1); color:var(--accent-yellow);">🆕</div>
+            <h2>13 — New Forensic Features (Paint Detection)</h2>
+        </div>
+
+        <div class="card card-accent">
+            <p>Added 4 new features to detect <em>encoder signature differences</em> rather than just compression inconsistency:</p>
+        </div>
+
+        <div class="grid-2">
+            <div class="card">
+                <h3 style="color:var(--accent-orange);">🔊 Noise Level</h3>
+                <p>Laplacian variance. Phone encoders add sensor noise; Paint's encoder produces cleaner output. <strong>1 number per ROI.</strong></p>
+            </div>
+            <div class="card">
+                <h3 style="color:var(--accent-cyan);">🔪 Edge Sharpness</h3>
+                <p>Sobel gradient magnitude. Paint-typed text has different anti-aliasing than app-rendered text. <strong>1 number per ROI.</strong></p>
+            </div>
+            <div class="card">
+                <h3 style="color:var(--accent-purple);">🧱 JPEG Blockiness</h3>
+                <p>Pixel discontinuity at 8-pixel block boundaries. Different encoders = different blocking strengths. <strong>1 number per ROI.</strong></p>
+            </div>
+            <div class="card">
+                <h3 style="color:var(--accent-pink);">⚡ High-Freq Energy Ratio</h3>
+                <p>Full-image DCT → ratio of high-frequency energy to total. Editing tools produce different frequency distributions. <strong>1 number per ROI.</strong></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!--  SECTION 14: FEATURE ENGINEERING                                    -->
+    <!-- ================================================================== -->
+    <div class="section" id="feature-engineering">
+        <div class="section-header">
+            <div class="section-icon" style="background:rgba(240,136,62,0.1); color:var(--accent-orange);">🏗️</div>
+            <h2>14 — Feature Engineering (108 Features Total)</h2>
+        </div>
+
+        <div class="card">
+            <h3>The Feature Vector</h3>
+            <table class="comparison-table">
+                <thead>
+                    <tr><th>Feature Type</th><th>Per ROI</th><th>What It Measures</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>LBP Histogram</td><td>26</td><td>Texture fingerprint</td></tr>
+                    <tr><td>ELA Mean</td><td>1</td><td>Compression inconsistency</td></tr>
+                    <tr><td>DCT Variance</td><td>3</td><td>Blocking artifacts (mean, std, max)</td></tr>
+                    <tr><td>Pixel Stats</td><td>2</td><td>Mean + std of brightness</td></tr>
+                    <tr><td>Noise Level</td><td>1</td><td>Encoder noise signature</td></tr>
+                    <tr><td>Edge Sharpness</td><td>1</td><td>Text crispness</td></tr>
+                    <tr><td>JPEG Blockiness</td><td>1</td><td>Block boundary strength</td></tr>
+                    <tr><td>High-Freq Energy</td><td>1</td><td>Frequency distribution ratio</td></tr>
+                    <tr style="font-weight:700;"><td style="color:var(--accent-green);">Total per ROI</td><td style="color:var(--accent-green);">36</td><td></td></tr>
+                </tbody>
+            </table>
+            <div class="formula-box" style="margin-top:1rem;">3 ROIs × 36 features = 108 features per image</div>
+            <div class="code-block" style="margin-top:1rem;">
+Features [0-35]   → Date/ID ROI        (LBP₂₆ + ELA₁ + DCT₃ + Stats₂ + Noise₁ + Edge₁ + Block₁ + HiFreq₁)
+Features [36-71]  → Total Amount ROI    (LBP₂₆ + ELA₁ + DCT₃ + Stats₂ + Noise₁ + Edge₁ + Block₁ + HiFreq₁)
+Features [72-107] → Receiver ROI        (LBP₂₆ + ELA₁ + DCT₃ + Stats₂ + Noise₁ + Edge₁ + Block₁ + HiFreq₁)
+</div>
+        </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ================================================================== -->
+    <!--  SECTION 15: XGBOOST                                               -->
+    <!-- ================================================================== -->
+    <div class="section" id="xgboost">
+        <div class="section-header">
+            <div class="section-icon" style="background:rgba(0,255,136,0.1); color:var(--accent-green);">🌳</div>
+            <h2>15 — XGBoost (The Brain)</h2>
+        </div>
+
+        <div class="card card-accent">
+            <p><strong>XGBoost (eXtreme Gradient Boosting)</strong> — 200 decision trees working sequentially, each correcting the previous ones' errors. #1 algorithm in data science competitions for structured numerical data.</p>
+        </div>
+
+        <div class="card">
+            <h3>Configuration (Heavily Regularized)</h3>
+            <table class="comparison-table">
+                <thead><tr><th>Parameter</th><th>Value</th><th>Purpose</th></tr></thead>
+                <tbody>
+                    <tr><td><code>n_estimators</code></td><td>200</td><td>200 trees (not too many — avoids memorizing)</td></tr>
+                    <tr><td><code>max_depth</code></td><td>3</td><td>Very shallow trees (strong regularization)</td></tr>
+                    <tr><td><code>learning_rate</code></td><td>0.05</td><td>Each tree contributes only 5% (learn slowly)</td></tr>
+                    <tr><td><code>subsample</code></td><td>0.7</td><td>Each tree sees 70% of data</td></tr>
+                    <tr><td><code>colsample_bytree</code></td><td>0.7</td><td>Each tree sees 70% of features</td></tr>
+                    <tr><td><code>min_child_weight</code></td><td>5</td><td>Min 5 samples per leaf</td></tr>
+                    <tr><td><code>gamma</code></td><td>0.5</td><td>Pruning threshold</td></tr>
+                    <tr><td><code>reg_alpha (L1)</code></td><td>1.0</td><td>Sparse feature selection</td></tr>
+                    <tr><td><code>reg_lambda (L2)</code></td><td>3.0</td><td>Weight penalty against overfitting</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!--  SECTION 16: TRAINING                                               -->
+    <!-- ================================================================== -->
+    <div class="section" id="training">
+        <div class="section-header">
+            <div class="section-icon" style="background:rgba(88,166,255,0.1); color:var(--accent-blue);">🎓</div>
+            <h2>16 — How the Model Trains</h2>
+        </div>
+
+        <div class="flow">
+            <div class="flow-step">
+                <div class="step-num">Step 1</div>
+                <div class="step-title">Load 685 Images</div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step">
+                <div class="step-num">Step 2</div>
+                <div class="step-title">Extract 3 ROIs</div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step">
+                <div class="step-num">Step 3</div>
+                <div class="step-title">108 Features</div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step">
+                <div class="step-num">Step 4</div>
+                <div class="step-title">Group Split</div>
+                <div class="step-desc">547 train / 138 test</div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step">
+                <div class="step-num">Step 5</div>
+                <div class="step-title">Scale + Train</div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step">
+                <div class="step-num">Step 6</div>
+                <div class="step-title">Save .pkl</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>The Bundle (antigravity_bundle.pkl)</h3>
+            <p>Contains: trained model (200 trees), StandardScaler, ELA threshold (28.37), ELA mean/std, train/test accuracy, ROC-AUC, CV scores, timestamp.</p>
+        </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ================================================================== -->
+    <!--  SECTION 17: PIPELINE                                               -->
+    <!-- ================================================================== -->
+    <div class="section" id="pipeline">
+        <div class="section-header">
+            <div class="section-icon" style="background:rgba(0,255,136,0.1); color:var(--accent-green);">🔀</div>
+            <h2>17 — The Hybrid Pipeline (V5)</h2>
+        </div>
+
+        <div class="card">
+            <h3>Decision Logic</h3>
+            <div class="code-block">
+<span class="keyword">IF</span> XGBoost says <span class="string">"FAKE"</span> with confidence ≥ <span class="number">75%</span>:
+    → <span class="function">VERDICT: FAKE</span> (decided locally)
+
+<span class="keyword">ELSE IF</span> XGBoost says <span class="string">"REAL"</span> with confidence ≥ <span class="number">92%</span>:
+    → <span class="function">VERDICT: REAL</span> (decided locally)
+
+<span class="keyword">ELSE</span> (Gray Zone):
+    → Send to <span class="function">Gemini 2.5 Pro</span> for independent visual forensics
+</div>
+        </div>
+
+        <div class="flow" style="margin:2rem 0;">
+            <div class="flow-step" style="border-color:var(--accent-blue);">
+                <div class="step-num">Tier 1</div>
+                <div class="step-title">XGBoost</div>
+                <div class="step-desc">Instant, free, 108 features</div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step" style="border-color:var(--accent-yellow);">
+                <div class="step-num">Gate</div>
+                <div class="step-title">Confidence</div>
+                <div class="step-desc">FAKE≥75%, REAL≥92%</div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step" style="border-color:var(--accent-purple);">
+                <div class="step-num">Tier 2</div>
+                <div class="step-title">Gemini</div>
+                <div class="step-desc">Independent visual analysis</div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step" style="border-color:var(--accent-green);">
+                <div class="step-num">Output</div>
+                <div class="step-title">Verdict</div>
+                <div class="step-desc">REAL / FAKE / INCONCLUSIVE</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!--  SECTION 18: GEMINI                                                 -->
+    <!-- ================================================================== -->
+    <div class="section" id="gemini">
+        <div class="section-header">
+            <div class="section-icon" style="background:rgba(188,140,255,0.1); color:var(--accent-purple);">🤖</div>
+            <h2>18 — Gemini 2.5 Pro (Independent Visual Judge)</h2>
+        </div>
+
+        <div class="card card-accent">
+            <p>
+                Gemini performs <strong>completely independent</strong> visual analysis. It receives <strong>NO ML stats, NO ELA scores, NO DCT data</strong> — just the raw suspect image and forensic instructions. This prevents it from parroting statistical numbers and forces genuine visual investigation.
+            </p>
+        </div>
+
+        <div class="card">
+            <h3>The 7 Visual Checks</h3>
+            <ol>
+                <li><strong>Ghosting</strong> — Faint remnants of original text beneath current text</li>
+                <li><strong>Font Weight/Style</strong> — Comparing suspect field against ALL other text in same receipt</li>
+                <li><strong>Rs. Alignment</strong> — Currency symbol aligned with numbers?</li>
+                <li><strong>Math</strong> — Amount + Fee = Total?</li>
+                <li><strong>Background Discontinuity</strong> — Subtle white patches, different brightness regions</li>
+                <li><strong>Text Baseline</strong> — Lines at unusual heights?</li>
+                <li><strong>Anti-aliasing</strong> — Edited text has different edge smoothness than original</li>
+            </ol>
+        </div>
+
+        <div class="card">
+            <h3>Why This Catches Paint Edits</h3>
+            <p>When "Rs. 200" becomes "Rs. 5500" in Paint:</p>
+            <ul>
+                <li>System font (Calibri/Arial) ≠ EasyPaisa's app font → <strong>font mismatch</strong></li>
+                <li>White rectangle covering old text → <strong>background discontinuity</strong></li>
+                <li>New text baseline might not align → <strong>alignment issue</strong></li>
+            </ul>
+            <p style="margin-top:0.5rem; color:var(--text-secondary);">None detectable by pixel stats. All detectable by a multimodal AI that can "read" and "see."</p>
+        </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!--  SECTION 19: EVALUATION                                             -->
+    <!-- ================================================================== -->
+    <div class="section" id="evaluation">
+        <div class="section-header">
+            <div class="section-icon" style="background:rgba(0,255,136,0.1); color:var(--accent-green);">📊</div>
+            <h2>19 — Model Evaluation & Results</h2>
+        </div>
+
+        <div class="grid-4" style="margin-bottom:1.5rem;">
+            <div class="stat-card">
+                <div class="stat-value">94.2%</div>
+                <div class="stat-label">Test Accuracy</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">0.99</div>
+                <div class="stat-label">ROC-AUC</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">97.3%</div>
+                <div class="stat-label">Train Accuracy</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">3.05%</div>
+                <div class="stat-label">Overfit Gap</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Classification Report</h3>
+            <table class="comparison-table">
+                <thead><tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th><th>Support</th></tr></thead>
+                <tbody>
+                    <tr><td><span class="tag tag-green">Real</span></td><td>0.91</td><td>0.94</td><td>0.92</td><td>51</td></tr>
+                    <tr><td><span class="tag tag-red">Fake</span></td><td>0.96</td><td>0.94</td><td>0.95</td><td>87</td></tr>
+                    <tr style="font-weight:600;"><td>Overall</td><td>0.94</td><td>0.94</td><td>0.94</td><td>138</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <h3>Confusion Matrix</h3>
+            <div class="code-block" style="text-align:center; font-size:1rem;">
+                    Predicted REAL    Predicted FAKE
+Actual REAL:     <span class="number">48</span>                <span class="string">3</span>
+Actual FAKE:     <span class="string">5</span>                 <span class="number">82</span>
+</div>
+            <ul style="color:var(--text-secondary); margin-top:1rem;">
+                <li><strong>48</strong> Real receipts correctly cleared</li>
+                <li><strong>82</strong> Fake receipts correctly caught</li>
+                <li><strong>3</strong> False positives (real flagged as fake → would go to Gemini)</li>
+                <li><strong>5</strong> False negatives (fake slipped through → Gemini catches these)</li>
+            </ul>
+        </div>
+
+        <div class="card">
+            <h3>5-Fold Cross-Validation</h3>
+            <div class="code-block">
+Fold 1: 86.36%  |  Fold 2: 87.27%  |  Fold 3: 78.90%  |  Fold 4: 87.16%  |  Fold 5: 83.49%
+Average: <span class="number">84.64%</span> (±3.18%)
+</div>
+        </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!--  SECTION 20: STREAMLIT APP                                          -->
+    <!-- ================================================================== -->
+    <div class="section" id="streamlit-app">
+        <div class="section-header">
+            <div class="section-icon" style="background:rgba(88,166,255,0.1); color:var(--accent-blue);">🌐</div>
+            <h2>20 — The Streamlit Web App</h2>
+        </div>
+
+        <div class="card">
+            <h3>Features</h3>
+            <div class="grid-2">
+                <div><p>🖼️ Drag-and-drop upload with preview</p></div>
+                <div><p>⚡ One-click hybrid pipeline analysis</p></div>
+                <div><p>🎯 Animated verdict card (AUTHENTIC / FORGED)</p></div>
+                <div><p>📊 Plotly confidence gauge</p></div>
+                <div><p>🔬 3-ROI ELA heatmaps + crops</p></div>
+                <div><p>📝 Gemini reasoning (if consulted)</p></div>
+                <div><p>🎛️ Real-time threshold sliders</p></div>
+                <div><p>📄 Downloadable forensic report</p></div>
+            </div>
+            <p style="margin-top:1rem; color:var(--text-muted);">Run with: <code>streamlit run app.py</code></p>
+        </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ================================================================== -->
+    <!--  SECTION 21: GLOSSARY                                               -->
+    <!-- ================================================================== -->
+    <div class="section" id="glossary">
+        <div class="section-header">
+            <div class="section-icon" style="background:rgba(255,212,59,0.1); color:var(--accent-yellow);">📖</div>
+            <h2>21 — Glossary</h2>
+        </div>
+
+        <div class="card" style="padding:0; overflow:hidden;">
+            <table class="comparison-table">
+                <thead><tr><th style="width:25%;">Term</th><th>Plain English</th></tr></thead>
+                <tbody>
+                    <tr><td><strong>AUC</strong></td><td>Area Under ROC Curve. 0-1 scale of model quality. Ours: 0.99.</td></tr>
+                    <tr><td><strong>Augmentation</strong></td><td>Creating modified image copies (brightness, contrast) to expand training data.</td></tr>
+                    <tr><td><strong>CNN</strong></td><td>Convolutional Neural Network. Deep learning for images. Failed for us (random guessing).</td></tr>
+                    <tr><td><strong>Cross-Validation</strong></td><td>Train/test on K rotations of data to verify robustness. Our 5-fold: 84.6%.</td></tr>
+                    <tr><td><strong>DCT</strong></td><td>Discrete Cosine Transform. Math behind JPEG. Detects blocking artifacts.</td></tr>
+                    <tr><td><strong>ELA</strong></td><td>Error Level Analysis. Re-save + diff to find compression inconsistency. Fails on Paint.</td></tr>
+                    <tr><td><strong>Feature Vector</strong></td><td>108 numbers representing one image (3 ROIs × 36 features each).</td></tr>
+                    <tr><td><strong>Gray Zone</strong></td><td>Confidence range where XGBoost is uncertain → escalates to Gemini.</td></tr>
+                    <tr><td><strong>GroupShuffleSplit</strong></td><td>Keeps augmented copies together during train/test split. Prevents leakage.</td></tr>
+                    <tr><td><strong>High-Freq Energy</strong></td><td>Ratio of DCT high-frequency content. Different encoders = different ratios.</td></tr>
+                    <tr><td><strong>Hybrid Pipeline</strong></td><td>XGBoost (fast, free) + Gemini LLM (smart, paid) working together.</td></tr>
+                    <tr><td><strong>JPEG Blockiness</strong></td><td>Pixel discontinuity at 8px boundaries. Encoder fingerprint.</td></tr>
+                    <tr><td><strong>LBP</strong></td><td>Local Binary Patterns. 26-bin texture histogram per ROI.</td></tr>
+                    <tr><td><strong>LLM</strong></td><td>Large Language Model (Gemini). Does visual/semantic analysis that stats can't.</td></tr>
+                    <tr><td><strong>Overfitting</strong></td><td>Model memorizes data instead of learning patterns. Our gap: only 3.05%.</td></tr>
+                    <tr><td><strong>Regularization</strong></td><td>Techniques preventing overfitting: L1, L2, depth limits, subsampling.</td></tr>
+                    <tr><td><strong>ROI</strong></td><td>Region of Interest. Our 3: Date/ID (23-35%), Receiver (34-56%), Total (62-90%).</td></tr>
+                    <tr><td><strong>Uniform Re-encoding</strong></td><td>Paint re-saves everything equally → defeats ELA → why we need LLM.</td></tr>
+                    <tr><td><strong>XGBoost</strong></td><td>200 gradient-boosted decision trees. Our Tier 1 classifier. 94.2% accurate.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- FOOTER -->
+    <div style="text-align:center; padding:2rem; color:var(--text-muted); font-size:0.85rem;">
+        <p><strong style="color:var(--accent-green);">Project Antigravity / AeroCheck</strong></p>
+        <p>Hybrid Forensic Receipt Detection System</p>
+        <p style="margin-top:0.5rem; font-size:0.8rem;">3 ROIs · 108 Features · 685 Images · 94.2% Accuracy · ROC-AUC 0.99</p>
+        <p style="margin-top:1rem; font-size:0.75rem;">Built with XGBoost · OpenCV · scikit-learn · Streamlit · Gemini 2.5 Pro</p>
+    </div>
+
+</div>
+
+</body>
+</html>

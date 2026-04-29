@@ -1,0 +1,14 @@
+Dataset_Raw/
+Additional_data/
+roi_debug/
+roi_debug_test/
+last_run_debug/
+*.jpg
+*.jpeg
+*.png
+output.txt
+train_output.txt
+__pycache__/
+*.pyc
+*.pkl
+*.joblib
