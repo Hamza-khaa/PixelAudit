@@ -1,5 +1,5 @@
 
-# 🚀 AeroCheck — Hybrid Forensic Receipt Detection System
+# 🚀 AeroCheck — Hybrid Forensic Receipt Detection System(group project)
 
 A hybrid forensic system that detects forged EasyPaisa transaction receipts using image forensics (XGBoost) + independent visual AI verification (Gemini 2.5 Pro).
 
